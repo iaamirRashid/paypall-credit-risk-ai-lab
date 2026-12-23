@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+artifacts/*.joblib
+artifacts/*.json
+reports/*.csv
+reports/*.json
+data/synthetic_credit_applications.csv
