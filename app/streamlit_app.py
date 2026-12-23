@@ -4,6 +4,7 @@ ROOT=Path(__file__).resolve().parents[1]; sys.path.insert(0,str(ROOT/"src"))
 import streamlit as st,pandas as pd,plotly.express as px,joblib
 from credit_risk.config import DATA_PATH,MODEL_PATH,METRICS_PATH,POLICY_PATH
 from credit_risk.data import generate_synthetic_data
+from credit_risk.modeling import train_models, save_metrics
 from credit_risk.service import score_application
 from credit_risk.rag import PolicyRetriever
 from credit_risk.agent import CreditRiskAgent
@@ -11,9 +12,27 @@ st.set_page_config(page_title="Credit Risk AI Lab",page_icon="📊",layout="wide
 st.title("Credit Risk AI Lab")
 st.caption("Synthetic fintech ML prototype · evaluation · explainable scoring · local retrieval agent")
 st.warning("Educational demo only. Synthetic data and outputs are not suitable for real credit decisions.")
-if not MODEL_PATH.exists(): st.error("Run `python scripts/run_pipeline.py` first."); st.stop()
-bundle=joblib.load(MODEL_PATH); df=pd.read_csv(DATA_PATH) if DATA_PATH.exists() else generate_synthetic_data()
-metrics=json.loads(METRICS_PATH.read_text())["metrics"]
+# Create required directories
+for folder in [DATA_PATH.parent, MODEL_PATH.parent, METRICS_PATH.parent]:
+    folder.mkdir(parents=True, exist_ok=True)
+
+# Load or generate synthetic data
+if DATA_PATH.exists():
+    df = pd.read_csv(DATA_PATH)
+else:
+    df = generate_synthetic_data()
+    df.to_csv(DATA_PATH, index=False)
+
+# Train model automatically when deployed for the first time
+if not MODEL_PATH.exists() or not METRICS_PATH.exists():
+    with st.spinner("Training credit risk models. Please wait..."):
+        bundle = train_models(df)
+        joblib.dump(bundle, MODEL_PATH)
+        save_metrics(bundle, METRICS_PATH)
+else:
+    bundle = joblib.load(MODEL_PATH)
+
+metrics = json.loads(METRICS_PATH.read_text())["metrics"]
 tabs=st.tabs(["Overview","Model evaluation","Risk simulator","AI risk analyst","About"])
 with tabs[0]:
     a,b,c,d=st.columns(4); a.metric("Applications",f"{len(df):,}"); b.metric("Synthetic default rate",f"{df.default_90d.mean():.1%}")
